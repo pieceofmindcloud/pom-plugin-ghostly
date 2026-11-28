@@ -2,5 +2,12 @@
   "schema": 1,
   "plugin_code": "ghostly",
   "plugin_abi": 1,
-  "feature_set": ["ghostly.chat"]
+  "feature_set": [
+    "ghostly.chat"
+  ],
+  "sandbox": {
+    "network": "internet",
+    "listen": "loopback",
+    "gpu": false
+  }
 }
