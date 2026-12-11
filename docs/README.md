@@ -14,6 +14,22 @@ It follows the POM's theme: when the POM switches between light and dark, Ghostl
 4. **Group.** The principal of the network creates one Ghostly community, `POM network`. The other nodes' plugins ask it for the link through the network's signed peer channel and join. When the principal changes, the nodes move to the new principal's group.
 5. **Members.** Every plugin tells the others, through the same signed channel, which member key it holds in the group, so the node can tell how many members are nodes of the network.
 
+## Your phone and the POM assistant
+
+The window's **Phone** button (on the title bar) pairs your phone with this node, for admins only:
+
+1. On the phone, open [app.ghostly.tools](https://app.ghostly.tools) and install it as an app.
+2. Press **Pair a phone** and scan the QR code with the phone (or open the copied link on it).
+3. Ghostly opens a chat with this node. Write what you need.
+
+Each message is answered by the POM assistant: a model the POM serves (the first one, or the one chosen in the sheet), acting through the tools of every POM plugin over the POM's MCP, such as starting a coding agent in the Harness. It reacts 👀, shows what it is doing, and answers formatted for Ghostly. A tool marked destructive asks first, with Yes and No buttons. When work it started ends (an agent finished, failed or needs input), the plugin's event reaches the assistant and it tells you on the phone.
+
+Only the paired chat wakes the assistant. Whoever holds that phone runs the POM's tools on this machine: pair only your own. Pairing again, or **Unpair**, removes the previous chat from the node.
+
+Other programs reach the phone too: the plugin's MCP tools `ghostly.send_to_phone`, `ghostly.phone_status` and `ghostly.send_group_message` are offered to the POM Chat and the coding agents.
+
+The full set (the `pom.*` tools and the events) needs a POM that hands this plugin its own MCP key; an older POM gives the assistant the plugins' tools only.
+
 ## Requirements
 
 - POM with the plugin host API (`host_api` in `host.configure`).
@@ -23,7 +39,7 @@ It follows the POM's theme: when the POM switches between light and dark, Ghostl
 
 ## Data
 
-Everything of the node lives in `ghostly/` beside the plugin database: `node/`, `cli/<tag>/` (the CLI, and `web/`, the web app), `home/` (the node's Ghostly profile, keys and history), `network-group.json` (the group and its link), `build.log` and `daemon.log`. Your own profile and wallets live in your browser's storage for the POM's address: another browser is another profile (Ghostly's Devices can add it to the same one).
+Everything of the node lives in `ghostly/` beside the plugin database: `node/`, `cli/<tag>/` (the CLI, and `web/`, the web app), `home/` (the node's Ghostly profile, keys and history), `network-group.json` (the group and its link), `phone.json` (the paired chat, mode 600), `phone.cursor` and `listen.log`, `assistant.json` (the phone's conversation and the model), `build.log` and `daemon.log`. Your own profile and wallets live in your browser's storage for the POM's address: another browser is another profile (Ghostly's Devices can add it to the same one).
 
 ## Limits
 

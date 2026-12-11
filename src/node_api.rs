@@ -105,6 +105,21 @@ impl NodeApi {
         Ok(answer["reply"].clone())
     }
 
+    /// `{groups: [{code, summary, tools: [{name, description, input_schema, destructive}]}]}`:
+    /// the other active plugins' MCP tools.
+    pub fn tools(&self) -> Result<Value, String> {
+        self.get("/tools")
+    }
+
+    /// Another plugin's tool `<code>.<tool>`: `{content, is_error}`.
+    pub fn call_tool(&self, name: &str, arguments: &Value) -> Result<Value, String> {
+        self.post(
+            "/tools/call",
+            &json!({"name": name, "arguments": arguments}),
+            Duration::from_secs(20),
+        )
+    }
+
     /// Hex Ed25519 signature of the node key over `statement`.
     pub fn sign(&self, statement: &str) -> Result<String, String> {
         let answer = self.post(

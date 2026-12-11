@@ -109,7 +109,7 @@ html[data-theme="light"] .pb-page {
 
 /* -------------------------------- ghostly -------------------------------- */
 /* Ghostly's own web app fills the whole screen, edge to edge. */
-.pb-ghostly-page { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.pb-ghostly-page { position: relative; display: flex; flex-direction: column; overflow: hidden; padding: 0; }
 .pb-ghostly-page > * { width: 100%; max-width: none; }
 .pb-ghostly-page > .pb-state-card { width: calc(100% - 32px); max-width: 640px; }
 
@@ -132,6 +132,38 @@ html[data-theme="light"] .pb-page {
 .pb-step-now { color: var(--pb-ink) !important; font-weight: 700; }
 .pb-step-now::before { background: var(--pb-accent); border-color: var(--pb-accent) !important; animation: pb-live 1.6s ease-out infinite; }
 .pb-error { padding: 10px 14px; border-radius: 12px; color: var(--pb-no) !important; background: color-mix(in srgb, var(--pb-no) 10%, transparent); font: 12.5px/1.5 var(--pb-mono) !important; overflow-wrap: anywhere; }
+
+/* --------------------------------- phone --------------------------------- */
+.pb-ghostly-page > .pb-sheet, .pb-ghostly-page > .pb-phone-button { width: auto; }
+.pb-phone-button {
+  position: absolute; right: 16px; bottom: 16px; z-index: 5;
+  padding: 7px 14px; border-radius: 999px; border: 1px solid var(--pb-line);
+  background: var(--pb-panel); color: var(--pb-panel-ink); font: 700 12px/1.2 var(--pb-sans); cursor: pointer;
+  box-shadow: var(--pb-shadow);
+}
+.pb-phone-button:hover { border-color: var(--pb-accent); }
+.pb-sheet {
+  position: absolute; right: 16px; bottom: 60px; z-index: 6;
+  width: min(400px, calc(100% - 32px)) !important; max-height: calc(100% - 76px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 12px; padding: 18px;
+  border: 1px solid var(--pb-line); border-radius: 18px;
+  background: var(--pb-bg); color: var(--pb-ink); box-shadow: var(--pb-shadow); font-size: 13.5px;
+}
+.pb-sheet-top { top: 12px; bottom: auto; max-height: calc(100% - 24px); }
+.pb-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 16px; }
+.pb-sheet-text { color: var(--pb-ink-2); }
+.pb-sheet-note { color: var(--pb-ink-3); font-size: 12px; }
+.pb-phone-invite { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+.pb-qr { align-self: center; width: 232px; height: 232px; padding: 8px; border-radius: 14px; background: #ffffff; image-rendering: pixelated; }
+.pb-phone-steps { display: grid; gap: 4px; padding-left: 18px !important; color: var(--pb-ink-2); }
+.pb-phone-paired { display: flex; flex-direction: column; gap: 10px; }
+.pb-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--pb-ink-3); vertical-align: middle; }
+.pb-dot-on { background: var(--pb-ok); }
+.pb-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 12.5px; }
+.pb-facts dt { color: var(--pb-ink-3); }
+.pb-facts dd { margin: 0; color: var(--pb-ink-2); }
+.pb-field { display: grid; gap: 4px; font-size: 12.5px; color: var(--pb-ink-3); }
+.pb-field select { padding: 7px 10px; border-radius: 10px; border: 1px solid var(--pb-line); background: var(--pb-card); color: var(--pb-ink); font: inherit; font-size: 13px; }
 
 @keyframes pb-live { 0% { box-shadow: 0 0 0 0 rgba(79, 155, 255, .55); } 70%, 100% { box-shadow: 0 0 0 7px rgba(79, 155, 255, 0); } }
 

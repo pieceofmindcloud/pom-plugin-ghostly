@@ -6,10 +6,19 @@
 //! node's member is driven by `chat`; `upstream` serves the web app and the
 //! POM bar's routes. The node's identity and the group's link travel through
 //! the node's loopback API for plugins (`node_api`).
+//!
+//! The operator's phone pairs with the node's member by a QR code (`phone`),
+//! and what it writes is answered by the POM's assistant (`assistant`), a
+//! model of the node acting through every plugin's MCP tools (`mcp`). The
+//! plugin's own tools (`tools`) message that phone and the network's group.
 
+pub mod assistant;
 pub mod chat;
+pub mod mcp;
 pub mod node_api;
+pub mod phone;
 pub mod runtime;
+pub mod tools;
 pub mod upstream;
 
 use serde_json::{json, Value};
@@ -69,6 +78,7 @@ unsafe impl Sync for PluginApiV1 {}
 
 struct PluginState {
     chat: Arc<chat::Chat>,
+    phone: Arc<phone::Phone>,
     upstream: Option<upstream::Upstream>,
 }
 
@@ -85,9 +95,16 @@ fn plugin_directory() -> PathBuf {
 
 impl PluginState {
     fn new() -> Self {
-        let chat = chat::Chat::new(plugin_directory());
+        let root = plugin_directory();
+        let chat = chat::Chat::new(root.clone());
+        let assistant = assistant::Assistant::new(root.clone());
+        let phone = phone::Phone::new(root, Arc::clone(&chat), assistant);
         let upstream = upstream::Upstream::start(Arc::clone(&chat)).ok();
-        Self { chat, upstream }
+        Self {
+            chat,
+            phone,
+            upstream,
+        }
     }
 }
 
@@ -146,13 +163,56 @@ fn host_event(request: &Value) -> Result<Value, String> {
     Ok(json!({"status": "ok"}))
 }
 
+/// The node's profile for a screen's RPC: only `admin` pairs the phone.
+fn is_admin(request: &Value) -> bool {
+    request["profile"] == "admin"
+}
+
+fn admin_only(request: &Value) -> Result<(), String> {
+    if is_admin(request) {
+        Ok(())
+    } else {
+        Err("only an admin pairs a phone with this node".into())
+    }
+}
+
 fn query_inner(state: &PluginState, request: &[u8]) -> Result<Value, String> {
     let request: Value = serde_json::from_slice(request).map_err(|error| error.to_string())?;
     match request["operation"].as_str().unwrap_or_default() {
         "host.configure" => {
             state.chat.configure(&request);
+            state.phone.configure(&request);
             Ok(json!({"status": "ok"}))
         }
+        "rpc.phone" => Ok(state.phone.state(is_admin(&request))),
+        "rpc.phone.pair" => {
+            admin_only(&request)?;
+            state
+                .phone
+                .pair(request["params"]["language"].as_str().unwrap_or("en"))
+        }
+        "rpc.phone.unpair" => {
+            admin_only(&request)?;
+            state.phone.unpair()
+        }
+        "rpc.phone.models" => {
+            admin_only(&request)?;
+            Ok(json!({"models": state.phone.models()?}))
+        }
+        "rpc.phone.model" => {
+            admin_only(&request)?;
+            state
+                .phone
+                .set_model(request["params"]["model"].as_str().map(str::to_owned));
+            Ok(state.phone.state(true))
+        }
+        // The MCP tools of `release/manifest.json`, called through the node.
+        "rpc.tools.call" => Ok(tools::call(
+            &state.phone,
+            &state.chat,
+            request["params"]["name"].as_str().unwrap_or_default(),
+            &request["params"]["arguments"],
+        )),
         "host.event" => host_event(&request),
         "host.services" => Ok(state.chat.service()),
         // Asked by another node's plugin through the node's signed peer call.
@@ -235,6 +295,7 @@ unsafe extern "C" fn shutdown(handle: PluginHandle) {
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         if !handle.is_null() {
             let state = Box::from_raw(handle.cast::<PluginState>());
+            state.phone.shutdown();
             state.chat.shutdown();
             drop(state);
         }

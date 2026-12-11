@@ -55,7 +55,12 @@ export type NotificationResponse = {
 
 type Handler = (event: PomEvent) => void;
 
+/** A button on the right of the window title bar (host version 10). */
+export type WindowAction = { id: string; label: string; icon?: string; active?: boolean };
+
 type ScopedApi = {
+  rpc?: <T = unknown>(op: string, params?: unknown) => Promise<T>;
+  window?: { setActions: (actions: WindowAction[], onAction: (id: string) => void) => () => void };
   events: {
     subscribe: (type: PomEventType | "*", handler: Handler, options?: { replay?: boolean }) => () => void;
   };
@@ -215,4 +220,21 @@ export function notify(request: NotifyRequest): Promise<NotificationResponse> {
 export function confirm(request: ConfirmRequest): Promise<NotificationResponse> {
   const api = scoped();
   return api ? api.notifications.confirm(request) : commandThroughDom("notification.confirm", request);
+}
+
+/** Calls the plugin's `rpc.<op>` (host version 4); the node adds the caller's profile. */
+export function rpc<T>(op: string, params?: unknown): Promise<T> {
+  const api = scoped();
+  if (typeof api?.rpc !== "function") return Promise.reject(new Error("POM host RPC is not available"));
+  return api.rpc<T>(op, params);
+}
+
+/**
+ * Puts `actions` on the right of the screen's window title bar (host version
+ * 10). Returns the function that removes them, or `null` on an older host,
+ * where the screen keeps its own button.
+ */
+export function setWindowActions(actions: WindowAction[], onAction: (id: string) => void): (() => void) | null {
+  const api = scoped();
+  return typeof api?.window?.setActions === "function" ? api.window.setActions(actions, onAction) : null;
 }

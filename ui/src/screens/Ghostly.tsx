@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { getPluginApi, usePluginI18n, usePomContext } from "../host/runtime";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getPluginApi, setWindowActions, usePluginI18n, usePomContext } from "../host/runtime";
+import { PhoneSheet } from "./Phone";
 import { useScreenReady } from "../host/ready";
 import { holdPomTheme } from "./ghostlyTheme";
 
@@ -125,6 +126,23 @@ export function Ghostly() {
   const installed = state !== null && state.version !== null && state.stage !== "installing";
   const link = state?.group?.link ?? null;
   useScreenReady(state !== null || failed);
+  const { t } = usePluginI18n();
+
+  // The phone's pairing: an icon on the window's title bar (host version 10),
+  // or a button over the app on an older host.
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [titleBar, setTitleBar] = useState(false);
+  const togglePhone = useCallback(() => setPhoneOpen((open) => !open), []);
+  const phoneLabel = t("phone.title");
+  useEffect(() => {
+    if (!installed) return;
+    const clear = setWindowActions(
+      [{ id: "phone", label: phoneLabel, icon: "smartphone", active: phoneOpen }],
+      (id) => (id === "phone" ? togglePhone() : undefined),
+    );
+    setTitleBar(clear !== null);
+    return () => clear?.();
+  }, [installed, phoneLabel, phoneOpen, togglePhone]);
 
   // Straight to the network's group: the app opens on its join screen as soon
   // as the node knows the link, once per visit.
@@ -146,6 +164,10 @@ export function Ghostly() {
 
   return (
     <main className="pb-page pb-ghostly-page">
+      {installed && !titleBar ? (
+        <button type="button" className="pb-phone-button" onClick={togglePhone}>{phoneLabel}</button>
+      ) : null}
+      {phoneOpen ? <PhoneSheet top={titleBar} onClose={() => setPhoneOpen(false)} /> : null}
       {installed && !window.isSecureContext ? (
         <Insecure />
       ) : installed && address ? (

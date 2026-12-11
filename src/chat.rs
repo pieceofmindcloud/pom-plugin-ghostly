@@ -228,7 +228,48 @@ impl Chat {
 
     /// Runs the CLI and returns its JSON answer; an `{"error": …}` answer is an error.
     fn cli(&self, args: &[&str], input: Option<&str>) -> Result<Value, String> {
-        self.run_cli(args, input, true)
+        self.run_cli(args, input, true, CLI_TIMEOUT)
+    }
+
+    /// The CLI on the node's profile, for the phone (`crate::phone`), within `timeout`.
+    pub(crate) fn cli_within(
+        &self,
+        args: &[&str],
+        input: Option<&str>,
+        timeout: Duration,
+    ) -> Result<Value, String> {
+        self.run_cli(args, input, true, timeout)
+    }
+
+    /// A `ghostly` command on the node's profile, not started: for one that
+    /// keeps running (`listen`). `None` before the runtime is installed.
+    pub(crate) fn command(&self) -> Option<std::process::Command> {
+        lock(&self.runtime)
+            .as_ref()
+            .map(|runtime| runtime.command(&self.home()))
+    }
+
+    /// The daemon runs the node's profile: commands can go.
+    pub(crate) fn online(&self) -> bool {
+        matches!(lock(&self.inner).stage, "ready" | "joining")
+    }
+
+    /// The node's host name, or its short id.
+    pub(crate) fn node_name(&self) -> String {
+        let inner = lock(&self.inner);
+        inner.node["hostname"]
+            .as_str()
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| {
+                let id = inner.node["node_id"].as_str().unwrap_or("POM");
+                id.chars().take(8).collect()
+            })
+    }
+
+    /// The network's group, once known.
+    pub(crate) fn group_id(&self) -> Option<String> {
+        lock(&self.inner).group.clone()
     }
 
     /// `cancellable`: a stop of the plugin ends the command early.
@@ -237,6 +278,7 @@ impl Chat {
         args: &[&str],
         input: Option<&str>,
         cancellable: bool,
+        timeout: Duration,
     ) -> Result<Value, String> {
         let runtime = lock(&self.runtime)
             .clone()
@@ -261,7 +303,7 @@ impl Chat {
             let _ = stdout.read_to_string(&mut output);
             output
         });
-        let deadline = Instant::now() + CLI_TIMEOUT;
+        let deadline = Instant::now() + timeout;
         loop {
             match child.try_wait() {
                 Ok(Some(_)) => break,
@@ -644,7 +686,7 @@ impl Chat {
         }
         if let Some(mut child) = lock(&self.daemon).take() {
             // Tell the contacts it is going, then make sure it went.
-            let _ = self.run_cli(&["daemon", "stop"], None, false);
+            let _ = self.run_cli(&["daemon", "stop"], None, false, CLI_TIMEOUT);
             let deadline = Instant::now() + Duration::from_secs(10);
             while Instant::now() < deadline && matches!(child.try_wait(), Ok(None)) {
                 thread::sleep(Duration::from_millis(100));

@@ -9,5 +9,54 @@
     "network": "internet",
     "listen": "loopback",
     "gpu": false
+  },
+  "tools": {
+    "summary": "Message the operator's phone and the network's group on Ghostly.",
+    "list": [
+      {
+        "name": "send_to_phone",
+        "description": "Send a message to the operator's phone, paired with this node's Ghostly (end-to-end encrypted). Use it to tell the person something when they are away from the panel, such as work that finished. Ghostly formatting: *bold* with one asterisk, _italic_, `code`, fenced code blocks; no tables.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "description": "The message, at most 15000 bytes"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "phone_status",
+        "description": "Whether a phone is paired with this node's Ghostly, its name and whether it is online now.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "send_group_message",
+        "description": "Send a message to the network's Ghostly group, which every node of the POM network and the people who joined it read.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "description": "The message, at most 15000 bytes"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ]
   }
 }
