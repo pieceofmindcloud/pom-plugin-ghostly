@@ -515,11 +515,19 @@ impl Assistant {
             if message.is_null() {
                 return Err("the model answered no message".into());
             }
-            let calls: Vec<Value> = message["tool_calls"]
+            let mut calls: Vec<Value> = message["tool_calls"]
                 .as_array()
                 .cloned()
                 .unwrap_or_default();
-            let content = message["content"].as_str().unwrap_or_default().to_owned();
+            let mut content = message["content"].as_str().unwrap_or_default().to_owned();
+            if calls.is_empty() {
+                // A call the model wrote as text that the gateway did not read.
+                let (text, written) = calls_in_text(&content);
+                if !written.is_empty() {
+                    content = text;
+                    calls = written;
+                }
+            }
             let mut kept = json!({"role": "assistant", "content": content});
             if !calls.is_empty() {
                 kept["tool_calls"] = json!(calls);
@@ -659,6 +667,70 @@ impl Assistant {
         }
         self.run_calls(outbox, &by_name, rest, pending.reply_to.as_deref())
     }
+}
+
+/// The arguments of a call written as text: an object, or a JSON string of one.
+fn written_arguments(value: Option<&Value>) -> Value {
+    match value {
+        Some(Value::Object(_)) => value.cloned().unwrap_or_default(),
+        Some(Value::String(text)) => serde_json::from_str::<Value>(text)
+            .ok()
+            .filter(Value::is_object)
+            .unwrap_or_else(|| json!({})),
+        _ => json!({}),
+    }
+}
+
+/// One `<tool_call>` body as an OpenAI tool call: `{"name", "arguments"}`, or
+/// `{"function": "<name>", "parameters"}`, or `{"function": {"name", "arguments"}}`.
+fn written_call(body: &str, index: usize) -> Option<Value> {
+    let value: Value = serde_json::from_str(body.trim()).ok()?;
+    let function = &value["function"];
+    let name = value["name"]
+        .as_str()
+        .or_else(|| function.as_str())
+        .or_else(|| function["name"].as_str())
+        .filter(|name| !name.is_empty())?;
+    let arguments = written_arguments(
+        value
+            .get("arguments")
+            .or_else(|| value.get("parameters"))
+            .or_else(|| function.get("arguments"))
+            .or_else(|| function.get("parameters")),
+    );
+    Some(json!({
+        "id": format!("text_call_{index}"),
+        "type": "function",
+        "function": {"name": name, "arguments": arguments.to_string()},
+    }))
+}
+
+/// The `<tool_call>…</tool_call>` blocks of a reply the gateway left as text:
+/// the text without them, and the calls they hold.
+pub fn calls_in_text(content: &str) -> (String, Vec<Value>) {
+    const OPEN: &str = "<tool_call>";
+    const CLOSE: &str = "</tool_call>";
+    let mut text = String::new();
+    let mut calls = Vec::new();
+    let mut rest = content;
+    while let Some(start) = rest.find(OPEN) {
+        text.push_str(&rest[..start]);
+        let after = &rest[start + OPEN.len()..];
+        let (body, next) = match after.find(CLOSE) {
+            Some(end) => (&after[..end], &after[end + CLOSE.len()..]),
+            None => (after, ""),
+        };
+        match written_call(body, calls.len()) {
+            Some(call) => calls.push(call),
+            None => {
+                text.push_str(OPEN);
+                text.push_str(body);
+            }
+        }
+        rest = next;
+    }
+    text.push_str(rest);
+    (text.trim().to_owned(), calls)
 }
 
 /// `harness.read_agent` -> `harness__read_agent`.
@@ -888,6 +960,27 @@ mod tests {
         memory.trim();
         assert_eq!(memory.history.len(), 1);
         assert_eq!(memory.history[0]["role"], "user");
+    }
+
+    #[test]
+    fn calls_written_as_text_are_read() {
+        let (text, calls) = calls_in_text(
+            "Vou ver.\n<tool_call>\n{\"function\": \"harness__list_agents\", \"parameters\": {}}\n</tool_call>",
+        );
+        assert_eq!(text, "Vou ver.");
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0]["function"]["name"], "harness__list_agents");
+        assert_eq!(calls[0]["function"]["arguments"], "{}");
+        let (_, calls) = calls_in_text(
+            r#"<tool_call>{"name":"pom__call","arguments":"{\"tool\":\"x\"}"}</tool_call><tool_call>{"function":{"name":"b","arguments":{"k":1}}}</tool_call>"#,
+        );
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[0]["function"]["arguments"], r#"{"tool":"x"}"#);
+        assert_eq!(calls[1]["id"], "text_call_1");
+        assert_eq!(calls[1]["function"]["arguments"], r#"{"k":1}"#);
+        let (text, calls) = calls_in_text("no calls <tool_call>not json</tool_call>");
+        assert!(calls.is_empty());
+        assert_eq!(text, "no calls <tool_call>not json");
     }
 
     #[test]
