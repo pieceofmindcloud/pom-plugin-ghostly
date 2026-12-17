@@ -8,7 +8,8 @@
   "sandbox": {
     "network": "internet",
     "listen": "loopback",
-    "gpu": false
+    "gpu": false,
+    "mcp": true
   },
   "tools": {
     "summary": "Message the operator's phone and the network's group on Ghostly.",
